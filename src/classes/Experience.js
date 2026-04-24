@@ -32,6 +32,9 @@ export default class Experience {
     this.bloomPass = null;
     this.clock = new THREE.Clock();
     this.world = null;
+    this.fps = 0;
+    this.frameCount = 0;
+    this.fpsSampleElapsed = 0.0;
     this.postProcessingSettings = {
       enabled: true,
       bloomStrength: 0.06,
@@ -111,6 +114,12 @@ export default class Experience {
     return this.world?.getWeather?.() ?? 'rain';
   }
 
+  getPerformanceMetrics() {
+    return {
+      fps: this.fps,
+    };
+  }
+
   resize = () => {
     sizes.width = window.innerWidth;
     sizes.height = window.innerHeight;
@@ -126,6 +135,15 @@ export default class Experience {
 
   update = () => {
     const deltaTime = this.clock.getDelta();
+
+    this.frameCount += 1;
+    this.fpsSampleElapsed += deltaTime;
+
+    if (this.fpsSampleElapsed >= 0.5) {
+      this.fps = Math.round(this.frameCount / this.fpsSampleElapsed);
+      this.frameCount = 0;
+      this.fpsSampleElapsed = 0.0;
+    }
 
     this.controls.update();
     this.world.update(deltaTime);

@@ -67,11 +67,11 @@ export default class Rain {
   }
 
   createDrop(randomY = false) {
-    const halfArea = this.settings.area * 0.5;
+    const point = this.randomPointInDisc(this.settings.area * 0.5);
 
     return {
-      x: this.randomRange(-halfArea, halfArea),
-      z: this.randomRange(-halfArea, halfArea),
+      x: point.x,
+      z: point.z,
       y: randomY ? this.randomRange(0.0, this.settings.height) : this.settings.height,
       speed: this.randomRange(this.settings.speed * 0.78, this.settings.speed * 1.18),
       sway: this.randomRange(0.75, 1.3),
@@ -79,10 +79,10 @@ export default class Rain {
   }
 
   respawnDrop(drop) {
-    const halfArea = this.settings.area * 0.5;
+    const point = this.randomPointInDisc(this.settings.area * 0.5);
 
-    drop.x = this.randomRange(-halfArea, halfArea);
-    drop.z = this.randomRange(-halfArea, halfArea);
+    drop.x = point.x;
+    drop.z = point.z;
     drop.y = this.settings.height;
     drop.speed = this.randomRange(this.settings.speed * 0.78, this.settings.speed * 1.18);
     drop.sway = this.randomRange(0.75, 1.3);
@@ -167,5 +167,15 @@ export default class Rain {
 
   randomRange(min, max) {
     return min + Math.random() * (max - min);
+  }
+
+  randomPointInDisc(radius) {
+    const angle = Math.random() * Math.PI * 2.0;
+    const distance = Math.sqrt(Math.random()) * radius;
+
+    return {
+      x: Math.cos(angle) * distance,
+      z: Math.sin(angle) * distance,
+    };
   }
 }

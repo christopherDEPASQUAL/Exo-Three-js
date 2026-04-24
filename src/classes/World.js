@@ -7,6 +7,7 @@ import LakeProps from './LakeProps.js';
 import Rain from './Rain.js';
 import River from './River.js';
 import Sky from './Sky.js';
+import StormLeaves from './StormLeaves.js';
 import Vegetation from './Vegetation.js';
 
 const terrainSettings = {
@@ -76,6 +77,7 @@ export default class World {
     this.flyers = null;
     this.rain = null;
     this.lakeProps = null;
+    this.stormLeaves = null;
     this.ambienceAudio = null;
     this.elapsedTime = 0.0;
     this.waterCenter = new THREE.Vector3();
@@ -108,6 +110,7 @@ export default class World {
     this.addFlyers();
     this.addRain();
     this.addLakeProps();
+    this.addStormLeaves();
     this.addAmbienceAudio();
     this.applyWeather(this.weatherKey);
   }
@@ -223,6 +226,10 @@ export default class World {
     this.lakeProps = new LakeProps(this.scene, this);
   }
 
+  addStormLeaves() {
+    this.stormLeaves = new StormLeaves(this.scene, this);
+  }
+
   addAmbienceAudio() {
     this.ambienceAudio = new AmbienceAudio(this.camera);
   }
@@ -233,6 +240,8 @@ export default class World {
     this.rain?.applyWeather(this.weather.rain);
     this.ambienceAudio?.applyWeatherMix(this.weather.audio);
     this.sky.setWeather(this.weather.stormFactor);
+    this.forest?.setWeather(this.weather.stormFactor);
+    this.stormLeaves?.setWeather(this.weatherKey === 'storm' ? 1.0 : 0.0);
     this.lightningCooldown = 0.0;
     this.lightningFlashTime = 0.0;
     this.lightningFlashStrength = 0.0;
@@ -400,6 +409,7 @@ export default class World {
     this.vegetation.update(this.elapsedTime);
     this.flyers?.update(this.elapsedTime);
     this.rain?.update(deltaTime, this.elapsedTime);
+    this.stormLeaves?.update(deltaTime, this.elapsedTime);
   }
 
   updateAtmosphere() {

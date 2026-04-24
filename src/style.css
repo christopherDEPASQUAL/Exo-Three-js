@@ -79,3 +79,36 @@ body {
 .weather-panel__actions button:active {
   transform: translateY(1px);
 }
+
+.fps-panel {
+  position: fixed;
+  top: 18px;
+  right: 18px;
+  z-index: 10;
+  min-width: 108px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  background: rgba(14, 21, 30, 0.62);
+  backdrop-filter: blur(10px);
+  color: #eef3f8;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+.fps-panel__label {
+  margin-bottom: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(238, 243, 248, 0.72);
+}
+
+.fps-panel__value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #f3f9ff;
+}

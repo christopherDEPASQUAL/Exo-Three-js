@@ -4,13 +4,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const forestSettings = {
   // Real GLB trees used in the playable/mid distance area.
-  modelTreeCount: 200,
+  modelTreeCount: 500,
   // Extra impostors used only as a distant background forest belt.
   backgroundImpostorCount: 240,
   modelMinRadiusRatio: 0.36,
   modelMaxRadiusRatio: 0.84,
   backgroundImpostorMinRadiusRatio: 0.88,
   backgroundImpostorMaxRadiusRatio: 0.98,
+  backgroundImpostorFadeStartDistance: 48.0,
+  backgroundImpostorFadeEndDistance: 76.0,
+  backgroundImpostorViewHeightStart: 26.0,
+  backgroundImpostorViewHeightEnd: 52.0,
+  backgroundImpostorViewRadiusStart: 74.0,
+  backgroundImpostorViewRadiusEnd: 104.0,
   modelMinScale: 1.1,
   modelMaxScale: 2.0,
   modelBaseHeight: 7.5,
@@ -43,6 +49,9 @@ export default class Forest {
     this.randomState = forestSettings.seed;
     this.dummy = new THREE.Object3D();
     this.disposed = false;
+    this.animatedMaterials = [];
+    this.windStrength = 0.2;
+    this.targetWindStrength = 0.2;
     this.modelTreeMeshes = [];
     this.lodImpostorMeshes = [];
     this.backgroundImpostorMeshes = [];
@@ -155,6 +164,7 @@ export default class Forest {
     );
 
     this.addInstanceFadeAttribute(lodGeometry, this.lodPlacements.length, 0.0);
+    this.addInstanceFadeAttribute(backgroundGeometry, this.backgroundImpostorPlacements.length, 1.0);
 
     const material = this.createImpostorMaterial('./src/assets/textures/Arbre_impostor.png', true);
     const lodImpostors = new THREE.InstancedMesh(lodGeometry, material, this.lodPlacements.length);
@@ -209,7 +219,11 @@ export default class Forest {
       metalness: 0.0,
     });
 
-    this.enableInstanceFade(material);
+    this.enableInstanceFade(material, {
+      swayAmplitude: 0.11,
+      swaySpeed: 1.15,
+      swayHeightStart: 0.2,
+    });
 
     return material;
   }
@@ -230,9 +244,11 @@ export default class Forest {
       fog: true,
     });
 
-    if (useInstanceFade) {
-      this.enableInstanceFade(material);
-    }
+    this.enableInstanceFade(material, {
+      swayAmplitude: useInstanceFade ? 0.16 : 0.18,
+      swaySpeed: 1.55,
+      swayHeightStart: 0.0,
+    });
 
     return material;
   }
@@ -328,9 +344,14 @@ export default class Forest {
         forestSettings.backgroundImpostorMinScale,
         forestSettings.backgroundImpostorMaxScale,
       );
+      const y = this.terrain.getHeightAt(point.x, point.z);
 
       placements.push({
+        x: point.x,
+        y,
+        z: point.z,
         impostorMatrix: this.createImpostorMatrix(point, rotationY, scale),
+        impostorFade: -1.0,
       });
     }
 
@@ -441,16 +462,34 @@ export default class Forest {
     geometry.setAttribute('instanceFade', new THREE.InstancedBufferAttribute(fades, 1));
   }
 
-  enableInstanceFade(material) {
+  enableInstanceFade(material, swayOptions) {
     material.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = { value: 0.0 };
+      shader.uniforms.uWindStrength = { value: this.windStrength };
+      material.userData.shader = shader;
       shader.vertexShader = shader.vertexShader
         .replace(
           'void main() {',
-          'attribute float instanceFade;\nvarying float vInstanceFade;\n\nvoid main() {',
+          [
+            'uniform float uTime;',
+            'uniform float uWindStrength;',
+            'attribute float instanceFade;',
+            'varying float vInstanceFade;',
+            '',
+            'void main() {',
+          ].join('\n'),
         )
         .replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\n  vInstanceFade = instanceFade;',
+          [
+            '#include <begin_vertex>',
+            '  vInstanceFade = instanceFade;',
+            `  float swayMask = smoothstep(${swayOptions.swayHeightStart.toFixed(2)}, 1.0, position.y);`,
+            '  float swayPhase = uTime * ' + swayOptions.swaySpeed.toFixed(2) + ' + instanceMatrix[3].x * 0.09 + instanceMatrix[3].z * 0.07;',
+            '  float swayWave = sin(swayPhase + position.y * 0.35) + cos(swayPhase * 0.72 + position.y * 0.18) * 0.55;',
+            '  transformed.x += swayWave * ' + swayOptions.swayAmplitude.toFixed(2) + ' * uWindStrength * swayMask;',
+            '  transformed.z += swayWave * ' + (swayOptions.swayAmplitude * 0.42).toFixed(2) + ' * uWindStrength * swayMask;',
+          ].join('\n'),
         );
 
       shader.fragmentShader = shader.fragmentShader
@@ -467,7 +506,13 @@ export default class Forest {
         );
     };
 
-    material.customProgramCacheKey = () => 'instance-fade';
+    material.customProgramCacheKey = () => [
+      'instance-fade',
+      swayOptions.swayAmplitude.toFixed(3),
+      swayOptions.swaySpeed.toFixed(3),
+      swayOptions.swayHeightStart.toFixed(3),
+    ].join(':');
+    this.animatedMaterials.push(material);
   }
 
   setInstanceFade(mesh, index, value) {
@@ -517,7 +562,43 @@ export default class Forest {
     return x * x * (3.0 - 2.0 * x);
   }
 
-  update() {
+  setWeather(stormFactor) {
+    this.targetWindStrength = THREE.MathUtils.lerp(0.16, 0.95, stormFactor);
+  }
+
+  getBackgroundVisibility() {
+    const cameraHeightAboveGround = this.camera.position.y
+      - this.terrain.getHeightAt(this.camera.position.x, this.camera.position.z);
+    const cameraRadius = Math.sqrt(
+      this.camera.position.x * this.camera.position.x
+      + this.camera.position.z * this.camera.position.z,
+    );
+    const heightFactor = this.smoothstep(
+      forestSettings.backgroundImpostorViewHeightStart,
+      forestSettings.backgroundImpostorViewHeightEnd,
+      cameraHeightAboveGround,
+    );
+    const radiusFactor = this.smoothstep(
+      forestSettings.backgroundImpostorViewRadiusStart,
+      forestSettings.backgroundImpostorViewRadiusEnd,
+      cameraRadius,
+    );
+
+    return Math.max(heightFactor, radiusFactor);
+  }
+
+  update(time) {
+    this.windStrength = THREE.MathUtils.lerp(this.windStrength, this.targetWindStrength, 0.045);
+
+    for (const material of this.animatedMaterials) {
+      const shader = material.userData.shader;
+
+      if (shader) {
+        shader.uniforms.uTime.value = time;
+        shader.uniforms.uWindStrength.value = this.windStrength;
+      }
+    }
+
     this.updateLOD(false);
   }
 
@@ -528,6 +609,8 @@ export default class Forest {
 
     let modelNeedsUpdate = forceUpdate;
     let impostorNeedsUpdate = forceUpdate;
+    let backgroundNeedsUpdate = forceUpdate;
+    const backgroundVisibility = this.getBackgroundVisibility();
     const lodSwitchDistance = (
       forestSettings.lodFadeStartDistance + forestSettings.lodFadeEndDistance
     ) * 0.5;
@@ -564,6 +647,31 @@ export default class Forest {
       impostorNeedsUpdate = true;
     }
 
+    for (let i = 0; i < this.backgroundImpostorPlacements.length; i += 1) {
+      const placement = this.backgroundImpostorPlacements[i];
+      const dx = this.camera.position.x - placement.x;
+      const dy = this.camera.position.y - placement.y;
+      const dz = this.camera.position.z - placement.z;
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      const backgroundFactor = this.smoothstep(
+        forestSettings.backgroundImpostorFadeStartDistance,
+        forestSettings.backgroundImpostorFadeEndDistance,
+        distance,
+      ) * backgroundVisibility;
+
+      if (!forceUpdate && Math.abs(placement.impostorFade - backgroundFactor) < 0.02) {
+        continue;
+      }
+
+      placement.impostorFade = backgroundFactor;
+
+      for (const mesh of this.backgroundImpostorMeshes) {
+        this.setInstanceFade(mesh, i, backgroundFactor);
+      }
+
+      backgroundNeedsUpdate = true;
+    }
+
     if (modelNeedsUpdate) {
       for (const mesh of this.modelTreeMeshes) {
         const attribute = mesh.geometry.getAttribute('instanceFade');
@@ -576,6 +684,16 @@ export default class Forest {
 
     if (impostorNeedsUpdate) {
       for (const mesh of this.lodImpostorMeshes) {
+        const attribute = mesh.geometry.getAttribute('instanceFade');
+
+        if (attribute) {
+          attribute.needsUpdate = true;
+        }
+      }
+    }
+
+    if (backgroundNeedsUpdate) {
+      for (const mesh of this.backgroundImpostorMeshes) {
         const attribute = mesh.geometry.getAttribute('instanceFade');
 
         if (attribute) {

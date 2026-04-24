@@ -11,6 +11,7 @@ if (!canvas) {
 
 const experience = new Experience(canvas);
 const weatherPanel = document.createElement('div');
+const fpsPanel = document.createElement('div');
 
 weatherPanel.className = 'weather-panel';
 weatherPanel.innerHTML = `
@@ -23,7 +24,15 @@ weatherPanel.innerHTML = `
 `;
 app.appendChild(weatherPanel);
 
+fpsPanel.className = 'fps-panel';
+fpsPanel.innerHTML = `
+  <div class="fps-panel__label">FPS</div>
+  <div class="fps-panel__value">--</div>
+`;
+app.appendChild(fpsPanel);
+
 const weatherButtons = [...weatherPanel.querySelectorAll('button[data-weather]')];
+const fpsValue = fpsPanel.querySelector('.fps-panel__value');
 const syncWeatherButtons = () => {
   const activeWeather = experience.getWeather();
 
@@ -40,3 +49,12 @@ for (const button of weatherButtons) {
 }
 
 syncWeatherButtons();
+
+const syncFpsPanel = () => {
+  const metrics = experience.getPerformanceMetrics();
+
+  fpsValue.textContent = `${Math.max(metrics.fps, 0)}`;
+  window.requestAnimationFrame(syncFpsPanel);
+};
+
+syncFpsPanel();
