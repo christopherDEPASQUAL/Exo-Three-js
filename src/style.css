@@ -1,0 +1,81 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: #101010;
+}
+
+.webgl {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+.weather-panel {
+  position: fixed;
+  top: 18px;
+  left: 18px;
+  z-index: 10;
+  min-width: 210px;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 14px;
+  background: rgba(14, 21, 30, 0.62);
+  backdrop-filter: blur(10px);
+  color: #eef3f8;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+.weather-panel__title {
+  margin-bottom: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(238, 243, 248, 0.78);
+}
+
+.weather-panel__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.weather-panel__actions button {
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+
+.weather-panel__actions button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.weather-panel__actions button.is-active {
+  background: rgba(166, 208, 255, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(214, 234, 255, 0.32);
+}
+
+.weather-panel__actions button:active {
+  transform: translateY(1px);
+}
